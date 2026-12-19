@@ -114,23 +114,39 @@ export function createEntityAdapter(client, defaultUserIdProvider) {
         const directFilters = { ...filters };
         const orFilters = directFilters.$or;
         delete directFilters.$or;
-        let updateQuery = applyFilters(client.from(table).update(updatePayload), directFilters);
-        if (Array.isArray(orFilters)) {
-          const clauses = orFilters.flatMap((condition) =>
-            Object.entries(condition).flatMap(([key, conditionValue]) => {
+        let candidatesQuery = applyFilters(client.from(table).select("*"), directFilters);
+        const { data: candidates, error: candidatesError } = await candidatesQuery;
+        if (candidatesError) throw candidatesError;
+        const matches = (candidates ?? []).filter((row) =>
+          !Array.isArray(orFilters) ||
+          orFilters.some((condition) =>
+            Object.entries(condition).every(([key, conditionValue]) => {
               if (conditionValue && typeof conditionValue === "object") {
-                if ("$lt" in conditionValue) return [`${key}.lt.${conditionValue.$lt}`];
-                if ("$exists" in conditionValue && conditionValue.$exists === false) return [`${key}.is.null`];
+                if ("$lt" in conditionValue) {
+                  const field = row[key];
+                  return field != null && new Date(field) < new Date(conditionValue.$lt);
+                }
+                if ("$exists" in conditionValue) {
+                  return conditionValue.$exists
+                    ? row[key] != null
+                    : row[key] == null;
+                }
               }
-              return [`${key}.eq.${conditionValue}`];
+              return row[key] === conditionValue;
             }),
-          );
-          if (clauses.length) updateQuery = updateQuery.or(clauses.join(","));
+          ),
+        );
+        const updated = [];
+        for (const row of matches) {
+          const { data, error } = await client
+            .from(table)
+            .update(updatePayload)
+            .eq("id", row.id)
+            .select();
+          if (error) throw error;
+          updated.push(...(data ?? []));
         }
-        let query = updateQuery;
-        const { data, error } = await query.select();
-        if (error) throw error;
-        return { updated: (data ?? []).length, items: data ?? [] };
+        return { updated: updated.length, items: updated };
       },
       async bulkUpdate(updates) {
         return Promise.all(updates.map(({ id, data }) => this.update(id, data)));
