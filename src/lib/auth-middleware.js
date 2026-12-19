@@ -14,7 +14,7 @@ function createServerSupabase(accessToken) {
   });
 }
 
-const supabaseClientAdapter = (client) => ({
+const supabaseClientAdapter = (client, defaultUserIdProvider) => ({
   auth: {
     async me() {
       const { data, error } = await client.auth.getUser();
@@ -25,27 +25,33 @@ const supabaseClientAdapter = (client) => ({
       return { ...user, id: user.id, role: profile?.role ?? "user" };
     },
   },
-  entities: createEntityAdapter(client),
+  entities: createEntityAdapter(client, defaultUserIdProvider),
   asServiceRole: undefined,
 });
 
-const withSupabase = (next, request) => {
+const withSupabase = async (next, request) => {
   let client;
+  const authorization = request.headers.get("authorization");
+  const accessToken = authorization?.startsWith("Bearer ") ? authorization.slice(7) : null;
+  const serverClient = createServerSupabase(accessToken);
+  let userId = null;
+  if (accessToken) {
+    const { data } = await serverClient.auth.getUser(accessToken);
+    userId = data?.user?.id ?? null;
+  }
+  const defaultUserIdProvider = async () => userId;
   return next({
     context: {
       getBase44: () => {
         if (client) return client;
-        const authorization = request.headers.get("authorization");
-        const accessToken = authorization?.startsWith("Bearer ") ? authorization.slice(7) : null;
-        const serverClient = createServerSupabase(accessToken);
-        const adapter = supabaseClientAdapter(serverClient);
+        const adapter = supabaseClientAdapter(serverClient, defaultUserIdProvider);
         const serviceRoleKey =
           typeof process !== "undefined" ? process.env?.SUPABASE_SERVICE_ROLE_KEY : undefined;
         if (serviceRoleKey) {
           const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
             auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
           });
-          adapter.asServiceRole = supabaseClientAdapter(serviceClient);
+          adapter.asServiceRole = supabaseClientAdapter(serviceClient, defaultUserIdProvider);
         } else {
           adapter.asServiceRole = adapter;
         }

@@ -51,7 +51,7 @@ function applySort(query, sort) {
   return query.order(column, { ascending: !descending });
 }
 
-export function createEntityAdapter(client) {
+export function createEntityAdapter(client, defaultUserIdProvider) {
   const entity = (name) => {
     const table = normalizeTable(name);
     return {
@@ -82,6 +82,9 @@ export function createEntityAdapter(client) {
       },
       async create(values) {
         let userId = values.created_by_id ?? null;
+        if (!userId && typeof defaultUserIdProvider === "function") {
+          userId = await defaultUserIdProvider();
+        }
         if (!userId) {
           const { data: userData } = await client.auth.getUser();
           userId = userData?.user?.id ?? null;
