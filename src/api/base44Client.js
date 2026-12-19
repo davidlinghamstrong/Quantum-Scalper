@@ -2,6 +2,25 @@ import { createEntityAdapter, supabase } from "@/lib/supabase";
 
 let cachedSession = null;
 
+// Supabase reports a failed email link (expired, already used) in the URL hash,
+// e.g. #error=access_denied&error_code=otp_expired. Keep the message so the
+// sign-in page can show it after the login gate redirects there.
+export const AUTH_LINK_ERROR_KEY = "auth-link-error";
+if (typeof window !== "undefined" && window.location.hash.includes("error_description")) {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const description = params.get("error_description");
+  if (description) {
+    const message =
+      params.get("error_code") === "otp_expired"
+        ? "That email link is invalid or has expired. Sign in, or request a new confirmation email by signing up again."
+        : description;
+    sessionStorage.setItem(AUTH_LINK_ERROR_KEY, message);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+}
+
+const siteUrl = (path = "/") => (typeof window === "undefined" ? path : `${window.location.origin}${path}`);
+
 supabase.auth.getSession().then(({ data }) => {
   cachedSession = data?.session ?? null;
 });
@@ -24,7 +43,11 @@ const auth = {
     return;
   },
   async register({ email, password }) {
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: siteUrl("/") },
+    });
     if (error) throw error;
     return { access_token: data.session?.access_token, user: data.user, session: data.session };
   },
@@ -34,7 +57,11 @@ const auth = {
     return { access_token: data.session?.access_token, user: data.user, session: data.session };
   },
   async resendOtp(email) {
-    const { error } = await supabase.auth.resend({ type: "signup", email });
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: siteUrl("/") },
+    });
     if (error) throw error;
   },
   async resetPasswordRequest(email) {
@@ -50,7 +77,7 @@ const auth = {
   async loginWithProvider(provider, returnTo) {
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: returnTo ? `${window.location.origin}${returnTo}` : window.location.origin },
+      options: { redirectTo: siteUrl(returnTo || "/") },
     });
     if (error) throw error;
   },

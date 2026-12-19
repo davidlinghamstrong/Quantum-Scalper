@@ -7,7 +7,6 @@ const appId = () => getAppParams().appId;
 // /api/apps/<id>/auth/mfa routes. Credentials stay in memory, never in the URL or storage.
 
 const PKCE_KEY = () => `app-mfa-pkce:${appId()}`;
-const encode = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 export class MfaError extends Error {
   constructor(message, status, retryAfter) {
@@ -95,7 +94,6 @@ export function resumeMfa() {
   return resumed;
 }
 
-const isInAppBrowser = () => /LinkedIn|Twitter/i.test(navigator.userAgent);
 
 // The app's sign-in settings: auth_config holds mfa_policy and the enabled sign-in methods.
 export async function loadSignInOptions() {
@@ -106,35 +104,9 @@ export async function loadSignInOptions() {
 
 // provider: 'google' | 'microsoft' | 'facebook' | 'apple' | 'sso'. With manage, the sign-in opens
 // factor management. Returns to this app's /mfa page when MFA is needed.
-export async function signInWithProvider(provider, returnTo, { manage = false } = {}) {
-  const info = await loadSignInOptions();
-  // Enterprise SSO sign-in is exempt from Base44 MFA; only managing factors asks for it.
-  if (!manage && (info.auth_config?.mfa_policy !== 'required' || provider === 'sso')) {
-    return base44.auth.loginWithProvider(provider, returnTo);
-  }
-  if (isInAppBrowser()) {
-    // In-app browsers hand sign-in to the system browser through the platform's MFA page.
-    const url = new URL('/auth/mfa', window.location.origin);
-    url.search = new URLSearchParams({ app_id: appId(), oauth_start: provider, from_url: returnTo, ...(manage ? { security: '1' } : {}) });
-    window.location.assign(url.href);
-    return;
-  }
-  const verifier = encode(crypto.getRandomValues(new Uint8Array(32)));
-  const challenge = encode(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-  sessionStorage.setItem(PKCE_KEY(), verifier);
-  const workspaceSso = provider === 'sso' && info.auth_config?.use_workspace_sso && info.organization_id;
-  const path = provider === 'sso'
-    ? (workspaceSso ? `/api/apps/${info.organization_id}/${appId()}/auth/sso/login` : `/api/apps/${appId()}/auth/sso/login`)
-    : `/api/apps/auth${provider === 'google' ? '' : `/${provider}`}/login`;
-  const url = new URL(path, window.location.origin);
-  url.search = new URLSearchParams({
-    from_url: new URL(returnTo, window.location.origin).href,
-    ...(workspaceSso ? {} : { app_id: appId() }),
-    ...(manage ? { app_mfa_action: 'manage' } : {}),
-    app_mfa_code_challenge: challenge,
-    app_mfa_return: '/mfa',
-  });
-  window.location.assign(url.href);
+export async function signInWithProvider(provider, returnTo) {
+  // Sign-in runs on Supabase Auth: it redirects to the provider and back to returnTo.
+  return base44.auth.loginWithProvider(provider, returnTo);
 }
 
 // After MFA: a popup sign-in hands the session to the window that opened it; otherwise go on.

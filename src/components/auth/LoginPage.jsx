@@ -1,6 +1,6 @@
 import { Loader2, Lock, LogIn, Mail } from "lucide-react";
 import { useRef, useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { AUTH_LINK_ERROR_KEY, base44 } from "@/api/base44Client";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthError, AuthLink, GoogleButton, OrDivider, SubmitButton } from "@/components/auth/parts";
 import { Button } from "@/components/ui/button";
@@ -41,7 +41,12 @@ export function LoginPage() {
   const returnTo = safeReturnTo();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => {
+    if (typeof window === "undefined") return "";
+    const linkError = sessionStorage.getItem(AUTH_LINK_ERROR_KEY);
+    if (linkError) sessionStorage.removeItem(AUTH_LINK_ERROR_KEY);
+    return linkError || "";
+  });
   const [busy, setBusy] = useState(false);
   const [mfaChallenge, setMfaChallenge] = useState(null);
   const [step, setStep] = useState("form");
