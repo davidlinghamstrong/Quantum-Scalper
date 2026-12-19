@@ -1,0 +1,167 @@
+{
+  "name": "EngineConfig",
+  "type": "object",
+  "properties": {
+    "label": {
+      "type": "string",
+      "default": "Scalping desk"
+    },
+    "instruments": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [
+        "EURUSD",
+        "GBPUSD",
+        "USDJPY",
+        "XAUUSD"
+      ]
+    },
+    "timeframe": {
+      "type": "string",
+      "enum": [
+        "M1",
+        "M5",
+        "M15"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "purple"
+      ],
+      "default": "M1"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "paper",
+        "live"
+      ],
+      "enumColors": [
+        "blue",
+        "red"
+      ],
+      "default": "paper"
+    },
+    "armed": {
+      "type": "boolean",
+      "default": false
+    },
+    "kill_switch": {
+      "type": "boolean",
+      "default": false
+    },
+    "starting_balance": {
+      "type": "number",
+      "default": 10000
+    },
+    "risk_per_trade_pct": {
+      "type": "number",
+      "default": 0.5
+    },
+    "fixed_lots": {
+      "type": "number",
+      "default": 0.01
+    },
+    "tp_profit_usd": {
+      "type": "number",
+      "default": 1
+    },
+    "daily_loss_cap_pct": {
+      "type": "number",
+      "default": 3
+    },
+    "max_open_positions": {
+      "type": "number",
+      "default": 3
+    },
+    "max_trades_per_day": {
+      "type": "number",
+      "default": 0
+    },
+    "min_confidence": {
+      "type": "number",
+      "default": 68
+    },
+    "max_spread_pips": {
+      "type": "number",
+      "default": 1.8
+    },
+    "atr_stop_mult": {
+      "type": "number",
+      "default": 1.2
+    },
+    "reward_ratio": {
+      "type": "number",
+      "default": 1.8
+    },
+    "cooldown_minutes": {
+      "type": "number",
+      "default": 15
+    },
+    "sessions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "asia",
+          "london",
+          "newyork"
+        ]
+      },
+      "default": [
+        "london",
+        "newyork"
+      ]
+    },
+    "cycle_lock_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "instruments"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

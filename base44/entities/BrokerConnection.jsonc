@@ -1,0 +1,127 @@
+{
+  "name": "BrokerConnection",
+  "type": "object",
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "metaapi",
+        "local"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ],
+      "default": "metaapi"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "unconfigured",
+        "provisioning",
+        "deployed",
+        "error"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "unconfigured"
+    },
+    "account_id": {
+      "type": "string"
+    },
+    "region": {
+      "type": "string",
+      "default": "new-york"
+    },
+    "login": {
+      "type": "string"
+    },
+    "server": {
+      "type": "string"
+    },
+    "account_name": {
+      "type": "string"
+    },
+    "balance": {
+      "type": "number"
+    },
+    "equity": {
+      "type": "number"
+    },
+    "currency": {
+      "type": "string"
+    },
+    "leverage": {
+      "type": "number"
+    },
+    "is_demo": {
+      "type": "boolean"
+    },
+    "last_sync": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "error_message": {
+      "type": "string"
+    },
+    "bridge_token": {
+      "type": "string"
+    },
+    "last_seen": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "agent_version": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "provider"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
