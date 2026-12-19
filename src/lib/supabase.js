@@ -110,10 +110,27 @@ export function createEntityAdapter(client, defaultUserIdProvider) {
         return true;
       },
       async updateMany(filters, values) {
-        let query = applyFilters(client.from(table).update(values), filters);
+        const updatePayload = values?.$set ?? values;
+        const directFilters = { ...filters };
+        const orFilters = directFilters.$or;
+        delete directFilters.$or;
+        let updateQuery = applyFilters(client.from(table).update(updatePayload), directFilters);
+        if (Array.isArray(orFilters)) {
+          const clauses = orFilters.flatMap((condition) =>
+            Object.entries(condition).flatMap(([key, conditionValue]) => {
+              if (conditionValue && typeof conditionValue === "object") {
+                if ("$lt" in conditionValue) return [`${key}.lt.${conditionValue.$lt}`];
+                if ("$exists" in conditionValue && conditionValue.$exists === false) return [`${key}.is.null`];
+              }
+              return [`${key}.eq.${conditionValue}`];
+            }),
+          );
+          if (clauses.length) updateQuery = updateQuery.or(clauses.join(","));
+        }
+        let query = updateQuery;
         const { data, error } = await query.select();
         if (error) throw error;
-        return data ?? [];
+        return { updated: (data ?? []).length, items: data ?? [] };
       },
       async bulkUpdate(updates) {
         return Promise.all(updates.map(({ id, data }) => this.update(id, data)));
