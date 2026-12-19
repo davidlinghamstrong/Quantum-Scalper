@@ -81,9 +81,15 @@ export function createEntityAdapter(client) {
         return data;
       },
       async create(values) {
-        const { data: sessionData } = await client.auth.getSession();
-        const userId = sessionData?.session?.user?.id;
-        const payload = table === "profiles" ? values : { ...values, created_by_id: values.created_by_id ?? userId };
+        let userId = values.created_by_id ?? null;
+        if (!userId) {
+          const { data: userData } = await client.auth.getUser();
+          userId = userData?.user?.id ?? null;
+        }
+        if (table !== "profiles" && !userId) {
+          throw new Error(`Cannot create ${table}: no authenticated user`);
+        }
+        const payload = table === "profiles" ? values : { ...values, created_by_id: userId };
         const { data, error } = await client.from(table).insert(payload).select().single();
         if (error) throw error;
         return data;
