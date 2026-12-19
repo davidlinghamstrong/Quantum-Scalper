@@ -14,8 +14,8 @@ import { currentUrl } from "@/lib/authReturnTo";
 export const authQuery = queryOptions({
   queryKey: ["auth", "me"],
   queryFn: async () => {
-    // No token means no session; /me could only answer 401.
-    if (!base44.auth.hasToken()) return { user: null, error: null };
+    // me() waits for Supabase to finish restoring the session (including one
+    // arriving in the URL from an email or Google sign-in) and returns null without one.
     try {
       return { user: await base44.auth.me(), error: null };
     } catch (err) {
